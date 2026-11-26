@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maple &amp; Main — Household Budget Planner</title>
+<meta name="description" content="A household budget planner: track income and spending, set category budgets, save toward goals, and never miss a bill.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍁%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🍁</span>
+    <div>
+      <strong>Maple &amp; Main</strong>
+      <small>Household Budget Planner</small>
+    </div>
+  </div>
+  <nav class="mainnav" aria-label="Main">
+    <a href="#/dashboard" data-view="dashboard">Dashboard</a>
+    <a href="#/transactions" data-view="transactions">Transactions</a>
+    <a href="#/budgets" data-view="budgets">Budgets</a>
+    <a href="#/goals" data-view="goals">Goals</a>
+    <a href="#/bills" data-view="bills">Bills</a>
+    <a href="#/reports" data-view="reports">Reports</a>
+  </nav>
+  <div class="household">
+    <span class="household-label">Household</span>
+    <strong>The Millers</strong>
+    <span class="month-pill" id="monthPill">November 2026</span>
+  </div>
+</header>
+
+<main id="app">
+  <!-- Dashboard -->
+  <section class="view" id="view-dashboard" aria-label="Dashboard">
+    <div class="page-head">
+      <div>
+        <h1>Good evening, Millers</h1>
+        <p class="lede">Here is where November stands — what came in, what went out, and what is left to play with.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-primary" id="quickAddBtn" type="button">+ Add transaction</button>
+        <button class="btn" id="resetDemoBtn" type="button">Reset demo data</button>
+      </div>
+    </div>
+
+    <div class="cards" id="summaryCards"></div>
+
+    <div class="grid-2">
+      <article class="panel">
+        <div class="panel-head"><h2>Spending by category</h2><span class="panel-note" id="donutNote"></span></div>
+        <div class="chart-row">
+          <canvas id="donutChart" width="220" height="220" role="img" aria-label="Donut chart of spending by category"></canvas>
+          <ul class="legend" id="donutLegend"></ul>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2>Income vs. expenses</h2><span class="panel-note">Last 6 months</span></div>
+        <canvas id="trendChart" width="560" height="220" role="img" aria-label="Bar chart of monthly income versus expenses"></canvas>
+        <p class="fineprint" id="trendNote"></p>
+      </article>
+    </div>
+
+    <div class="grid-2">
+      <article class="panel">
+        <div class="panel-head"><h2>Budget watch</h2><a class="link" href="#/budgets">See all budgets →</a></div>
+        <div id="budgetWatch"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2>Recent activity</h2><a class="link" href="#/transactions">All transactions →</a></div>
+        <ul class="tx-list" id="recentTx"></ul>
+      </article>
+    </div>
+
+    <div class="grid-2">
+      <article class="panel">
+        <div class="panel-head"><h2>Savings goals</h2><a class="link" href="#/goals">Manage goals →</a></div>
+        <div id="goalPreview"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2>Bills due soon</h2><a class="link" href="#/bills">All bills →</a></div>
+        <ul class="bill-list" id="billsDue"></ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- Transactions -->
+  <section class="view" id="view-transactions" aria-label="Transactions" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Transactions</h1>
+        <p class="lede">Every dollar in and out. Add, edit, or delete — totals and charts update instantly.</p>
+      </div>
+    </div>
+    <article class="panel">
+      <h2>Add a transaction</h2>
+      <form id="txForm" class="form-grid">
+        <label>Description
+          <input type="text" id="txDesc" required maxlength="80" placeholder="e.g. Weekly grocery run">
+        </label>
+        <label>Amount ($)
+          <input type="number" id="txAmount" required min="0.01" step="0.01" placeholder="0.00">
+        </label>
+        <label>Type
+          <select id="txType">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+        </label>
+        <label>Category
+          <select id="txCategory"></select>
+        </label>
+        <label>Date
+          <input type="date" id="txDate" required>
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Add transaction</button>
+          <button class="btn" type="button" id="txCancelEdit" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <p class="fineprint" id="txFormMsg" role="status"></p>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head"><h2>All transactions</h2>
+        <div class="filters">
+          <select id="filterType" aria-label="Filter by type">
+            <option value="all">All types</option>
+            <option value="expense">Expenses</option>
+            <option value="income">Income</option>
+          </select>
+          <select id="filterCategory" aria-label="Filter by category">
+            <option value="all">All categories</option>
+          </select>
+          <input type="search" id="filterSearch" placeholder="Search descriptions…" aria-label="Search transactions">
+        </div>
+      </div>
+      <p class="totals-line" id="txTotals"></p>
+      <div class="table-wrap">
+        <table class="tx-table">
+          <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Actions</th></tr></thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+      <p class="fineprint" id="txEmpty" hidden>No transactions match these filters.</p>
+    </article>
+  </section>
+
+  <!-- Budgets -->
+  <section class="view" id="view-budgets" aria-label="Budgets" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Monthly budgets</h1>
+        <p class="lede">Set a monthly limit for each category. Bars fill as you spend; anything over the line shows in red.</p>
+      </div>
+      <div class="head-actions"><span class="pill" id="budgetTotalPill"></span></div>
+    </div>
+    <div id="budgetList" class="budget-list"></div>
+    <article class="panel">
+      <h2>Add a budget category</h2>
+      <form id="budgetForm" class="form-grid">
+        <label>Category name
+          <input type="text" id="budgetName" required maxlength="40" placeholder="e.g. Pet care">
+        </label>
+        <label>Monthly limit ($)
+          <input type="number" id="budgetLimit" required min="1" step="1" placeholder="150">
+        </label>
+        <label>Colour
+          <select id="budgetColor">
+            <option value="#2f7d5b">Leaf green</option>
+            <option value="#c96f2e">Pumpkin</option>
+            <option value="#3e6fa3">Steel blue</option>
+            <option value="#8a5fb0">Plum</option>
+            <option value="#b03a5b">Berry</option>
+            <option value="#a3852f">Mustard</option>
+          </select>
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Add budget</button></div>
+      </form>
+      <p class="fineprint" id="budgetFormMsg" role="status"></p>
+    </article>
+  </section>
+
+  <!-- Goals -->
+  <section class="view" id="view-goals" aria-label="Savings goals" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Savings goals</h1>
+        <p class="lede">Small, steady deposits add up. Move money into a goal whenever you have some to spare.</p>
+      </div>
+      <div class="head-actions"><span class="pill" id="goalsTotalPill"></span></div>
+    </div>
+    <div id="goalList" class="goal-list"></div>
+    <article class="panel">
+      <h2>Create a new goal</h2>
+      <form id="goalForm" class="form-grid">
+        <label>Goal name
+          <input type="text" id="goalName" required maxlength="60" placeholder="e.g. New water heater">
+        </label>
+        <label>Target amount ($)
+          <input type="number" id="goalTarget" required min="1" step="1" placeholder="1200">
+        </label>
+        <label>Already saved ($)
+          <input type="number" id="goalSaved" min="0" step="1" value="0">
+        </label>
+        <label>Target date
+          <input type="date" id="goalDate">
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Create goal</button></div>
+      </form>
+      <p class="fineprint" id="goalFormMsg" role="status"></p>
+    </article>
+  </section>
+
+  <!-- Bills -->
+  <section class="view" id="view-bills" aria-label="Bills" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Bills &amp; recurring payments</h1>
+        <p class="lede">Everything that comes due on a schedule. Mark a bill paid and it rolls to its next due date.</p>
+      </div>
+      <div class="head-actions"><span class="pill" id="billsTotalPill"></span></div>
+    </div>
+    <article class="panel">
+      <div class="panel-head"><h2>Upcoming bills</h2><span class="panel-note" id="billsNote"></span></div>
+      <ul class="bill-list" id="billList"></ul>
+    </article>
+    <article class="panel">
+      <h2>Add a recurring bill</h2>
+      <form id="billForm" class="form-grid">
+        <label>Bill name
+          <input type="text" id="billName" required maxlength="60" placeholder="e.g. Internet">
+        </label>
+        <label>Amount ($)
+          <input type="number" id="billAmount" required min="0.01" step="0.01" placeholder="89.99">
+        </label>
+        <label>Due date
+          <input type="date" id="billDue" required>
+        </label>
+        <label>Repeats
+          <select id="billFreq">
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+            <option value="yearly">Yearly</option>
+            <option value="once">One time</option>
+          </select>
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Add bill</button></div>
+      </form>
+      <p class="fineprint" id="billFormMsg" role="status"></p>
+    </article>
+  </section>
+
+  <!-- Reports -->
+  <section class="view" id="view-reports" aria-label="Reports" hidden>
+    <div class="page-head">
+      <div>
+        <h1>Reports</h1>
+        <p class="lede">The month in numbers — where the money went, and how November compares with the months before it.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-primary" id="exportCsvBtn" type="button">Download transactions (CSV)</button>
+      </div>
+    </div>
+    <div class="cards" id="reportCards"></div>
+    <div class="grid-2">
+      <article class="panel">
+        <div class="panel-head"><h2>Top spending categories</h2><span class="panel-note">November 2026</span></div>
+        <div id="topCategories"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2>Monthly trend</h2><span class="panel-note">Income vs. expenses</span></div>
+        <canvas id="reportTrendChart" width="560" height="220" role="img" aria-label="Bar chart of monthly income versus expenses"></canvas>
+      </article>
+    </div>
+    <article class="panel">
+      <div class="panel-head"><h2>Money lessons from November</h2></div>
+      <ul class="insights" id="insightsList"></ul>
+    </article>
+  </section>
+</main>
+
+<footer class="footer">
+  <p><strong>Maple &amp; Main</strong> — a demo household budget planner. Figures belong to the fictional Miller household (November 2026) and are stored only in this browser's local storage. No data leaves your device.</p>
+  <p><a href="#/dashboard">Dashboard</a> · <a href="#/transactions">Transactions</a> · <a href="#/budgets">Budgets</a> · <a href="#/goals">Goals</a> · <a href="#/bills">Bills</a> · <a href="#/reports">Reports</a></p>
+</footer>
+</body>
+</html>
